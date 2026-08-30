@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中国古代管理思想小测 + 学情报告</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        /* 样式略作精简，保留核心布局 */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; background: #f0f4f8; padding: 20px; color: #1e293b; }
+        .container { max-width: 1100px; margin: 0 auto; }
+        .header { text-align: center; padding: 20px; background: linear-gradient(135deg, #1e293b, #2c3e50); border-radius: 16px; color: white; margin-bottom: 20px; }
+        .header h1 { font-size: 2rem; }
+        .subtitle { opacity: 0.85; }
+        .qr-section { display: flex; align-items: center; justify-content: center; gap: 20px; background: #fff; border-radius: 16px; padding: 15px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .qr-section img { width: 120px; height: 120px; border-radius: 8px; }
+        .card { background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .question-block { margin-bottom: 20px; padding: 15px; background: #fafbfc; border-radius: 12px; border-left: 4px solid #4a90d9; }
+        .options { display: flex; flex-direction: column; gap: 8px; padding-left: 12px; }
+        .option-label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+        .submit-btn { background: #4a90d9; color: white; border: none; padding: 14px 28px; font-size: 1.1rem; border-radius: 30px; cursor: pointer; margin-top: 20px; }
+        .teacher-area { display: none; }
+        .teacher-area.active { display: block; }
+        .grid-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .grid-2col { grid-template-columns: 1fr; } }
+        .chart-card { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .chart-wrapper { height: 250px; }
+        .knowledge-box { padding: 15px; background: #fafbfc; border-radius: 12px; }
+        .knowledge-item { padding: 10px 15px; border-radius: 8px; margin-bottom: 8px; }
+        .knowledge-item.mastered { border-left: 5px solid #34c759; background: #f6fef9; }
+        .knowledge-item.weak { border-left: 5px solid #ff3b30; background: #fff8f7; }
+        .hidden { display: none; }
+        .report-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .report-modal { background: white; border-radius: 20px; padding: 30px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; }
+        .result-item { padding: 8px 12px; border-radius: 8px; margin-bottom: 6px; }
+        .result-item.correct { background: #e6f9ed; color: #1e7e34; }
+        .result-item.wrong { background: #fff0ef; color: #c0392b; }
+        .close-btn { background: #e2e8f0; border: none; padding: 10px 20px; border-radius: 30px; cursor: pointer; margin-top: 15px; }
+        .teacher-toggle-btn { background: transparent; border: 1.5px dashed #94a3b8; color: #475569; padding: 8px 16px; border-radius: 30px; cursor: pointer; margin-left: 10px; }
+        .password-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 2000; }
+        .password-box { background: white; padding: 24px; border-radius: 16px; text-align: center; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>📝 中国古代管理思想小测</h1>
+        <div class="subtitle">学生扫码做题 · 教师查看学情报告</div>
+    </div>
+
+    <div class="qr-section">
+        <img id="qrCodeImg" src="" alt="二维码加载中..." />
+        <p>手机扫码即可做题<br><small>（此二维码自动指向当前页面地址）</small></p>
+        <button class="teacher-toggle-btn" id="teacherAccessBtn">🔑 教师入口</button>
+    </div>
+
+    <div class="card" id="studentQuizArea">
+        <h2 style="margin-bottom: 20px;">📋 请完成以下8道题目</h2>
+        <div id="questionsContainer"></div>
+        <div style="text-align: center;">
+            <button class="submit-btn" id="submitQuizBtn">提交答案</button>
+        </div>
+    </div>
+
+    <div class="teacher-area" id="teacherReportArea">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2>📊 学情报告（教师视图）</h2>
+            <button class="teacher-toggle-btn" id="backToStudentBtn">← 返回学生视图</button>
+        </div>
+        <div class="grid-2col" style="margin-bottom: 20px;">
+            <div class="chart-card">
+                <h3>👥 答题人数</h3>
+                <div class="chart-wrapper"><canvas id="attendanceChart"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <h3>📈 难度分布</h3>
+                <div class="chart-wrapper"><canvas id="difficultyChart"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <h3>✅ 正确率统计</h3>
+                <div class="chart-wrapper"><canvas id="accuracyChart"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <h3>📚 知识点难度分析</h3>
+                <div id="knowledgeAnalysisContainer" class="knowledge-box">
+                    <p style="color:#64748b;">暂无学生数据，请先让学生完成测试。</p>
+                </div>
+            </div>
+        </div>
+        <div style="text-align: center;">
+            <button class="teacher-toggle-btn" id="loadSampleDataBtn">📥 加载示例数据（演示用）</button>
+        </div>
+    </div>
+</div>
+
+<div class="password-modal" id="passwordModal" style="display: none;">
+    <div class="password-box">
+        <h3>请输入教师密码</h3>
+        <input type="password" id="passwordInput" placeholder="密码" />
+        <div>
+            <button id="confirmPasswordBtn">确认</button>
+            <button id="cancelPasswordBtn" style="background:#e2e8f0; color:#333;">取消</button>
+        </div>
+        <p style="font-size:0.8rem; color:#999; margin-top:8px;">默认密码：teacher</p>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // 题目数据
+        const questionsData = [
+            { id:1, text:'中国古代的管理思想有哪些？', type:'multi', options:['A. 预谋慎战','B. 顺道无为','C. 重人求和','D. 尚贤任能'], correctAnswer:['A','B','C','D'], knowledge:'中国古代管理思想概述', difficulty:'基础' },
+            { id:2, text:'哪个思想强调人事管理的核心，强调以人为核心的管理？', type:'single', options:['A. 预谋慎战','B. 依法治理','C. 重人求和','D. 顺道无为'], correctAnswer:'C', knowledge:'重人求和', difficulty:'基础' },
+            { id:3, text:'“凡事豫则立，不豫则废”体现的是什么思想？', type:'single', options:['A. 预谋慎战','B. 依法治理','C. 重人求和','D. 顺道无为'], correctAnswer:'A', knowledge:'预谋慎战', difficulty:'中等' },
+            { id:4, text:'“民为邦本，本固邦宁”属于以下哪一个？', type:'single', options:['A. 法家','B. 顺道无为','C. 儒家','D. 依法治理'], correctAnswer:'C', knowledge:'儒家思想', difficulty:'基础' },
+            { id:5, text:'“辨道顺道，才能无为而治”体现的是什么思想？', type:'single', options:['A. 依法治理','B. 重人求和','C. 预谋慎战','D. 顺道无为'], correctAnswer:'D', knowledge:'顺道无为', difficulty:'基础' },
+            { id:6, text:'“刑过不避大臣，赏善不遗匹夫”体现的是什么思想？', type:'single', options:['A. 预谋慎战','B. 顺道无为','C. 重人求和','D. 依法治理'], correctAnswer:'D', knowledge:'依法治理', difficulty:'中等' },
+            { id:7, text:'“法必明，令必行”属于以下哪一个？', type:'single', options:['A. 孔子','B. 兵家','C. 韩非子','D. 道家'], correctAnswer:'C', knowledge:'依法治理', difficulty:'难题' },
+            { id:8, text:'“旱则资舟，水则资车”体现的是什么思想？', type:'single', options:['A. 依法治理','B. 重人求和','C. 预谋慎战','D. 顺道无为'], correctAnswer:'C', knowledge:'预谋慎战', difficulty:'难题' }
+        ];
+        const difficultyCounts = { '基础':3, '中等':3, '难题':2 };
+
+        let studentReports = JSON.parse(localStorage.getItem('quizReports') || '[]');
+        let chartInstances = {};
+        let currentMode = 'student';
+
+        // 生成二维码
+        function generateQRCode() {
+            const url = window.location.href;
+            const qrApi = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`;
+            document.getElementById('qrCodeImg').src = qrApi;
+        }
+
+        // 渲染题目
+        function renderQuestions() {
+            let html = '';
+            questionsData.forEach(q => {
+                html += `<div class="question-block">`;
+                html += `<strong>第${q.id}题</strong> <span style="font-size:0.8rem; background:#e8f0fe; padding:2px 8px; border-radius:20px;">${q.type==='multi'?'多选题':'单选题'}</span>`;
+                html += `<p style="font-weight:600; margin:10px 0;">${q.text}</p>`;
+                html += `<div class="options">`;
+                q.options.forEach((opt, idx) => {
+                    const letter = String.fromCharCode(65+idx);
+                    const inputType = q.type==='multi' ? 'checkbox' : 'radio';
+                    const name = `q${q.id}`;
+                    html += `<label class="option-label"><input type="${inputType}" name="${name}" value="${letter}"> ${opt}</label>`;
+                });
+                html += `</div></div>`;
+            });
+            document.getElementById('questionsContainer').innerHTML = html;
+        }
+
+        // 收集答案
+        function collectAnswers() {
+            const answers = [];
+            for (let i=1; i<=8; i++) {
+                const q = questionsData[i-1];
+                const selected = [];
+                document.querySelectorAll(`input[name="q${i}"]:checked`).forEach(inp => selected.push(inp.value));
+                if (q.type === 'single') answers.push(selected[0] || '');
+                else answers.push(selected.sort().join(''));
+            }
+            return answers;
+        }
+
+        // 判分
+        function gradeQuiz(answers) {
+            let score = 0;
+            const correctArray = [];
+            questionsData.forEach((q, i) => {
+                let isCorrect = false;
+                if (q.type === 'single') {
+                    isCorrect = answers[i] === q.correctAnswer;
+                } else {
+                    const correctSorted = [...q.correctAnswer].sort().join('');
+                    isCorrect = answers[i] === correctSorted;
+                }
+                correctArray.push(isCorrect);
+                if (isCorrect) score++;
+            });
+            return { score, correctArray };
+        }
+
+        // 显示个人报告
+        function showPersonalReport(score, correctArray, answers) {
+            const existing = document.querySelector('.report-overlay');
+            if (existing) existing.remove();
+            let html = '';
+            questionsData.forEach((q, idx) => {
+                const isCorrect = correctArray[idx];
+                const userAns = answers[idx] || '未作答';
+                const correctAns = q.type==='multi' ? q.correctAnswer.join('、') : q.correctAnswer;
+                html += `<div class="result-item ${isCorrect?'correct':'wrong'}">第${q.id}题：${isCorrect?'✔ 正确':'✘ 错误'} | 你的答案：${userAns} | 正确答案：${correctAns}</div>`;
+            });
+            const masteredSet = new Set(); const weakSet = new Set();
+            questionsData.forEach((q, idx) => { if (correctArray[idx]) masteredSet.add(q.knowledge); else weakSet.add(q.knowledge); });
+            weakSet.forEach(k => masteredSet.delete(k));
+            const overlay = document.createElement('div');
+            overlay.className = 'report-overlay';
+            overlay.innerHTML = `
+                <div class="report-modal">
+                    <h2>📋 你的测试分析报告</h2>
+                    <div style="font-size:2rem; font-weight:800; color:#4a90d9; margin:10px 0;">${score} / 8</div>
+                    ${html}
+                    <div style="background:#f1f5f9; padding:12px; border-radius:8px; margin-top:12px;">
+                        <strong>知识点掌握：</strong><br>
+                        ${masteredSet.size ? '✔ 已掌握：' + [...masteredSet].join('、') : ''}
+                        ${weakSet.size ? '<br>⚠ 薄弱：' + [...weakSet].join('、') : ''}
+                    </div>
+                    <button class="close-btn" onclick="this.closest('.report-overlay').remove()">关闭报告</button>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+        }
+
+        // 保存学生报告
+        function saveStudentReport(score, correctArray, answers) {
+            studentReports.push({ timestamp:new Date().toISOString(), score, correctArray, answers, totalQuestions:8 });
+            localStorage.setItem('quizReports', JSON.stringify(studentReports));
+        }
+
+        // 教师报告渲染
+        function renderTeacherReport() {
+            Object.values(chartInstances).forEach(c => c.destroy());
+            chartInstances = {};
+            studentReports = JSON.parse(localStorage.getItem('quizReports') || '[]');
+            const total = studentReports.length;
+            if (total === 0) {
+                document.getElementById('knowledgeAnalysisContainer').innerHTML = '<p>暂无学生数据，可点击下方“加载示例数据”演示。</p>';
+                return;
+            }
+            const accuracy = questionsData.map((_, idx) => {
+                const correct = studentReports.filter(r => r.correctArray[idx]).length;
+                return Math.round((correct / total) * 100);
+            });
+            const attendance = questionsData.map(() => total);
+            // 答题人数
+            const ctx1 = document.getElementById('attendanceChart').getContext('2d');
+            chartInstances.attendance = new Chart(ctx1, { type:'bar', data:{ labels:questionsData.map(q=>'第'+q.id+'题'), datasets:[{ label:'答题人数', data:attendance, backgroundColor:'rgba(74,144,217,0.7)' }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false} } } });
+            // 难度分布
+            const ctx2 = document.getElementById('difficultyChart').getContext('2d');
+            chartInstances.difficulty = new Chart(ctx2, { type:'pie', data:{ labels:['基础题','中等题','难题'], datasets:[{ data:[difficultyCounts['基础'],difficultyCounts['中等'],difficultyCounts['难题']], backgroundColor:['#4a90d9','#ff9500','#ff3b30'] }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{position:'bottom'} } } });
+            // 正确率
+            const ctx3 = document.getElementById('accuracyChart').getContext('2d');
+            chartInstances.accuracy = new Chart(ctx3, { type:'bar', data:{ labels:questionsData.map(q=>'第'+q.id+'题'), datasets:[{ label:'正确率(%)', data:accuracy, backgroundColor:accuracy.map(v=>v>=90?'rgba(52,199,89,0.7)':v>=70?'rgba(255,149,0,0.7)':'rgba(255,59,48,0.7)') }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false} }, scales:{ y:{ max:100, ticks:{ callback:function(v){return v+'%';} } } } } });
+            // 知识点分析
+            const knowledgeMap = {};
+            questionsData.forEach(q => { if (!knowledgeMap[q.knowledge]) knowledgeMap[q.knowledge] = { total:0, correct:0 }; });
+            questionsData.forEach((q, idx) => {
+                const correctCount = studentReports.filter(r => r.correctArray[idx]).length;
+                knowledgeMap[q.knowledge].total += total;
+                knowledgeMap[q.knowledge].correct += correctCount;
+            });
+            const mastered = [], weak = [];
+            for (const [k, v] of Object.entries(knowledgeMap)) {
+                const rate = v.total > 0 ? (v.correct / v.total) * 100 : 0;
+                if (rate >= 60) mastered.push(k); else weak.push(k);
+            }
+            document.getElementById('knowledgeAnalysisContainer').innerHTML = `
+                ${mastered.length ? `<div class="knowledge-item mastered"><strong>✔ 已掌握知识点：</strong>${mastered.join('、')}</div>` : ''}
+                ${weak.length ? `<div class="knowledge-item weak"><strong>⚠ 薄弱知识点：</strong>${weak.join('、')}</div>` : ''}
+            `;
+        }
+
+        // 事件绑定
+        document.getElementById('submitQuizBtn').addEventListener('click', () => {
+            const allAnswered = Array.from({length:8}, (_, i) => document.querySelectorAll(`input[name="q${i+1}"]:checked`).length > 0).every(Boolean);
+            if (!allAnswered) { alert('请完成所有题目再提交'); return; }
+            const answers = collectAnswers();
+            const { score, correctArray } = gradeQuiz(answers);
+            saveStudentReport(score, correctArray, answers);
+            showPersonalReport(score, correctArray, answers);
+        });
+
+        document.getElementById('teacherAccessBtn').addEventListener('click', () => {
+            document.getElementById('passwordModal').style.display = 'flex';
+        });
+        document.getElementById('cancelPasswordBtn').addEventListener('click', () => {
+            document.getElementById('passwordModal').style.display = 'none';
+        });
+        document.getElementById('confirmPasswordBtn').addEventListener('click', () => {
+            if (document.getElementById('passwordInput').value.trim() === 'teacher') {
+                document.getElementById('passwordModal').style.display = 'none';
+                currentMode = 'teacher';
+                document.getElementById('studentQuizArea').classList.add('hidden');
+                document.getElementById('teacherReportArea').classList.add('active');
+                renderTeacherReport();
+            } else {
+                alert('密码错误');
+            }
+        });
+        document.getElementById('backToStudentBtn').addEventListener('click', () => {
+            currentMode = 'student';
+            document.getElementById('studentQuizArea').classList.remove('hidden');
+            document.getElementById('teacherReportArea').classList.remove('active');
+        });
+        document.getElementById('loadSampleDataBtn').addEventListener('click', () => {
+            const sampleData = [];
+            for (let i=0; i<20; i++) {
+                const correctArray = questionsData.map(q => {
+                    const rand = Math.random();
+                    if (q.difficulty === '基础') return rand < 0.9;
+                    if (q.difficulty === '中等') return rand < 0.7;
+                    return rand < 0.5;
+                });
+                const answers = questionsData.map((q, idx) => {
+                    if (q.type === 'single') {
+                        return correctArray[idx] ? q.correctAnswer : q.options.map((o,j)=>String.fromCharCode(65+j)).find(a=>a!==q.correctAnswer) || 'A';
+                    } else {
+                        return correctArray[idx] ? 'ABCD' : 'ABC';
+                    }
+                });
+                let score = correctArray.filter(Boolean).length;
+                sampleData.push({ timestamp:new Date().toISOString(), score, correctArray, answers, totalQuestions:8 });
+            }
+            localStorage.setItem('quizReports', JSON.stringify(sampleData));
+            studentReports = sampleData;
+            renderTeacherReport();
+            alert('示例数据加载成功（20条记录）');
+        });
+
+        // 初始化
+        generateQRCode();
+        renderQuestions();
+    })();
+</script>
+</body>
+</html>
